@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Swissup\Email\Plugin\Model;
 
 use Magento\Framework\DataObject;
+use Swissup\Email\Model\Data\Encryptor;
 use Swissup\Email\Model\Service;
 
 class ServiceProtectDataPlugin
@@ -23,7 +24,9 @@ class ServiceProtectDataPlugin
 
     public function afterBeforeSave(Service $subject): void
     {
-        $this->serviceEncryptor->encrypt($subject);
+        if (!$this->isStillEncrypted($subject)) {
+            $this->serviceEncryptor->encrypt($subject);
+        }
     }
 
     public function afterAfterSave(Service $subject): void
@@ -34,5 +37,17 @@ class ServiceProtectDataPlugin
     public function afterAfterLoad(Service $subject): void
     {
         $this->serviceEncryptor->decrypt($subject);
+    }
+
+    /**
+     * Collection items skip afterLoad(), so they hold the raw stored password and have no stored data.
+     */
+    private function isStillEncrypted(Service $subject): bool
+    {
+        $password = (string) $subject->getPassword();
+
+        return !$subject->getStoredData()
+            && $password === $subject->getOrigData('password')
+            && strpos($password, Encryptor::PREFIX) === 0;
     }
 }
